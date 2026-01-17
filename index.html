@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Admission Generator - 專業臨床系統</title>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --bg: #f5f6fa; }
+        body { font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif; background: var(--bg); padding: 20px; line-height: 1.4; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 5px 25px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 3px solid var(--accent); margin-bottom: 25px; padding-bottom: 10px; }
+        
+        .mode-selector { display: flex; gap: 10px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; padding: 12px; border: 2px solid #ddd; background: #fff; cursor: pointer; border-radius: 8px; font-weight: bold; transition: 0.3s; }
+        .mode-btn.active { border-color: var(--accent); background: var(--accent); color: white; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 15px; }
+        .col-3 { grid-column: span 3; }
+        .col-6 { grid-column: span 6; }
+        .col-12 { grid-column: span 12; }
+
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: var(--primary); }
+        input, textarea, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        textarea { height: 70px; resize: vertical; }
+
+        /* Vitals Style */
+        .vitals-grid { display: flex; gap: 10px; background: #f1f2f6; padding: 12px; border-radius: 6px; align-items: flex-end; }
+        .vitals-item { flex: 1; text-align: center; }
+        .vitals-item label { font-size: 11px; margin-bottom: 2px; }
+        .vitals-item input { text-align: center; padding: 6px; }
+
+        /* BP Split Box */
+        .bp-container { display: flex; align-items: center; gap: 5px; background: white; border: 1px solid #ccc; border-radius: 6px; padding: 0 5px; }
+        .bp-container input { border: none; width: 45px; padding: 6px 0; }
+        .bp-container input:focus { outline: none; }
+        .bp-divider { font-weight: bold; color: #777; font-size: 18px; }
+
+        /* PMH Checkbox */
+        .check-group { display: flex; gap: 20px; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 5px; }
+        .check-item { display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 14px; }
+        .check-item input { width: auto; }
+
+        /* GPA Layout */
+        .gpa-container { display: flex; gap: 10px; align-items: center; background: #f9f9f9; padding: 8px; border-radius: 6px; border: 1px solid #eee; }
+        .gpa-item { display: flex; align-items: center; gap: 3px; font-weight: bold; }
+        .gpa-item input { width: 45px; text-align: center; }
+
+        .toggle-group { display: flex; gap: 5px; }
+        .toggle-btn { flex: 1; padding: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; font-size: 13px; }
+        .toggle-btn.active { background: #e1f5fe; border-color: var(--accent); color: var(--accent); font-weight: bold; }
+
+        /* Action Area */
+        .action-btns { display: flex; gap: 15px; margin-top: 30px; }
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-draft { background: #bdc3c7; color: #2c3e50; }
+        .btn-ai { background: var(--accent); color: white; }
+        
+        #outputWrapper { margin-top: 30px; display: none; }
+        #finalContent { background: #2d3436; color: #dfe6e9; padding: 25px; border-radius: 8px; white-space: pre-wrap; font-family: 'Consolas', monospace; position: relative; font-size: 13.5px; border-left: 5px solid var(--accent); }
+        .copy-btn { position: absolute; top: 10px; right: 10px; background: var(--success); color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>MedNote <span style="color:var(--accent)">Elite v5.0</span></h1>
+        <p style="color:#7f8c8d; margin:0; font-size: 0.85em;">專業臨床數據紀錄系統</p>
+    </div>
+
+    <div class="mode-selector">
+        <button type="button" class="mode-btn active" id="mode-gen" onclick="switchMode('general')">一般科 (General)</button>
+        <button type="button" class="mode-btn" id="mode-ob" onclick="switchMode('obgyn')">婦產科 (Ob/Gyn)</button>
+    </div>
+
+    <form id="admissionForm" class="form-grid">
+        <div class="col-3">
+            <label>年齡 (Age)</label>
+            <input type="number" id="age" placeholder="e.g. 30">
+        </div>
+        <div class="col-3">
+            <label>性別 (Gender)</label>
+            <div class="toggle-group">
+                <button type="button" class="toggle-btn" id="m-btn" onclick="setGender('Male')">Male</button>
+                <button type="button" class="toggle-btn" id="f-btn" onclick="setGender('Female')">Female</button>
+            </div>
+        </div>
+
+        <div class="col-6 ob-only" style="display:none">
+            <label>產次狀況 (GPA)</label>
+            <div class="gpa-container">
+                <div class="gpa-item">G <input type="number" id="g_val" value="1"></div>
+                <div class="gpa-item">P <input type="number" id="p_val" value="0"></div>
+                <div class="gpa-item">A <input type="number" id="a_val" value="0"></div>
+            </div>
+        </div>
+
+        <div class="col-6 ob-only" style="display:none">
+            <label>週數與預產期 (GA / EDC)</label>
+            <input type="text" id="ga_edc" placeholder="e.g. 38+2 wks / 2026-05-10">
+        </div>
+
+        <div class="col-12">
+            <label>主訴 (Chief Complaint)</label>
+            <input type="text" id="cc" placeholder="住院主因及時間點">
+        </div>
+
+        <div class="col-12">
+            <label>現病史 (History of Present Illness)</label>
+            <textarea id="hpi" placeholder="症狀起始與發展細節..."></textarea>
+        </div>
+
+        <div class="col-12">
+            <label>急診生命徵象 (ER Vital Signs)</label>
+            <div class="vitals-grid">
+                <div class="vitals-item"><label>T (°C)</label><input type="text" id="v_t" placeholder="36.5"></div>
+                <div class="vitals-item"><label>P (bpm)</label><input type="text" id="v_p" placeholder="80"></div>
+                <div class="vitals-item"><label>R (bpm)</label><input type="text" id="v_r" placeholder="18"></div>
+                <div class="vitals-item" style="flex: 1.5;">
+                    <label>BP (mmHg)</label>
+                    <div class="bp-container">
+                        <input type="text" id="v_bps" placeholder="120">
+                        <span class="bp-divider">/</span>
+                        <input type="text" id="v_bpd" placeholder="80">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <label>急診處置與經過 (ER Course)</label>
+            <textarea id="er_course" placeholder="ER 治療反應、初步處置等敘事記錄..."></textarea>
+        </div>
+
+        <div class="col-12">
+            <label>過去病史 (Past Medical History)</label>
+            <div class="check-group">
+                <label class="check-item"><input type="checkbox" id="h_htn"> HTN</label>
+                <label class="check-item"><input type="checkbox" id="h_dm"> DM</label>
+            </div>
+            <textarea id="h_other" placeholder="其他既往症、手術史、過敏或先前住院史..."></textarea>
+        </div>
+
+        <div class="col-12">
+            <label>理學檢查 (Physical Examination)</label>
+            <textarea id="pe" placeholder="PE findings... (婦產科請包含 FHR/PV/Leopold)"></textarea>
+        </div>
+
+        <div class="col-12" style="background:#f1f2f6; padding:15px; border-radius:8px;">
+            <label style="color:var(--accent); font-size:15px; border-bottom:1px solid #ddd; padding-bottom:5px; margin-bottom:10px;">檢驗與影像 (Labs & Imaging)</label>
+            <div class="form-grid">
+                <div class="col-6"><label>血液檢查 (Blood Tests)</label><textarea id="l_blood" placeholder="WBC, Hb, Plt, CRP, Chemistries..."></textarea></div>
+                <div class="col-6"><label>EKG</label><textarea id="l_ekg" placeholder="Rhythm, rate, ST-T changes..."></textarea></div>
+                <div class="col-6"><label>CXR / Imaging</label><textarea id="l_cxr" placeholder="CXR findings, CT, or MRI reports..."></textarea></div>
+                <div class="col-6"><label>超音波 (Sono)</label><textarea id="l_sono" placeholder="Abdominal, Cardiac, or OB Sono..."></textarea></div>
+            </div>
+        </div>
+
+        <div class="col-6">
+            <label>初步診斷 (Tentative Diagnosis)</label>
+            <input type="text" id="diagnosis" placeholder="e.g. Acute Cholecystitis">
+        </div>
+        <div class="col-3">
+            <label>病房 (Ward)</label>
+            <input type="text" id="ward" placeholder="e.g. 5F / 8C / Obs">
+        </div>
+        <div class="col-3">
+            <label>目的 (Management Type)</label>
+            <select id="mgmt_type">
+                <option value="evaluation">Evaluation</option>
+                <option value="treatment">Treatment</option>
+                <option value="management">Management</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="action-btns">
+        <button type="button" class="btn btn-draft" onclick="render(false)">生成結構化草稿</button>
+        <button type="button" class="btn btn-ai" onclick="render(true)">✨ 生成 AI 專業敘事 Prompt</button>
+    </div>
+
+    <div id="outputWrapper">
+        <h3 id="outputTitle">生成的病歷內容：</h3>
+        <div id="finalContent">
+            <button class="copy-btn" onclick="copyResult()">一鍵複製</button>
+            <div id="noteText"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'general';
+    let currentGender = '';
+
+    function switchMode(m) {
+        currentMode = m;
+        document.getElementById('mode-gen').classList.toggle('active', m === 'general');
+        document.getElementById('mode-ob').classList.toggle('active', m === 'obgyn');
+        document.querySelectorAll('.ob-only').forEach(el => el.style.display = (m === 'obgyn' ? 'block' : 'none'));
+        if (m === 'obgyn') setGender('Female');
+    }
+
+    function setGender(g) {
+        currentGender = g;
+        document.getElementById('m-btn').classList.toggle('active', g === 'Male');
+        document.getElementById('f-btn').classList.toggle('active', g === 'Female');
+    }
+
+    function render(isAI) {
+        const getV = (id) => document.getElementById(id).value || '';
+        
+        // 1. ER Vitals 組合
+        const vitals = `T: ${getV('v_t')} °C, P: ${getV('v_p')} bpm, R: ${getV('v_r')} bpm, BP: ${getV('v_bps')}/${getV('v_bpd')} mmHg`;
+
+        // 2. PMH 組合
+        let pmhArr = [];
+        if (document.getElementById('h_htn').checked) pmhArr.push("HTN");
+        if (document.getElementById('h_dm').checked) pmhArr.push("DM");
+        const otherPmh = getV('h_other');
+        const finalPmh = (pmhArr.length > 0 ? pmhArr.join(", ") + (otherPmh ? "; " : "") : "") + otherPmh;
+
+        // 3. Labs 整合
+        const labs = `[Blood Tests]: ${getV('l_blood')}\n[EKG]: ${getV('l_ekg')}\n[CXR/Imaging]: ${getV('l_cxr')}\n[Sono]: ${getV('l_sono')}`;
+
+        // 4. OB info
+        let obInfo = "";
+        if (currentMode === 'obgyn') {
+            obInfo = `G${getV('g_val')}P${getV('p_val')}A${getV('a_val')}, GA: ${getV('ga_edc')}`;
+        }
+
+        const diagnosis = getV('diagnosis') || '[Diagnosis]';
+        const ward = getV('ward') || '[Ward Name]';
+        const mgmt = document.getElementById('mgmt_type').value;
+        const closing = `Under the tentative diagnosis of ${diagnosis}, the patient was admitted to ${ward} ward for further ${mgmt}.`;
+
+        const header = `ADMISSION NOTE\n====================\nPatient: ${getV('age')} y/o ${currentGender} ${obInfo ? `(${obInfo})` : ''}\nCC: ${getV('cc')}\n`;
+        const body = `\n[HISTORY OF PRESENT ILLNESS]\n${getV('hpi')}\n\n[ER VITAL SIGNS]\n${vitals}\n\n[ER COURSE]\n${getV('er_course')}\n\n[PAST MEDICAL HISTORY]\n${finalPmh}\n\n[PHYSICAL EXAMINATION]\n${getV('pe')}\n\n[LABS & IMAGING]\n${labs}\n\n[CONCLUSION]\n${closing}`;
+
+        if (isAI) {
+            document.getElementById('outputTitle').innerText = "✨ 請複製下方內容貼給 Gemini：";
+            const prompt = `你是一位專業住院醫師。請根據以下破碎的臨床數據，撰寫一篇專業英文 Admission Note。請將 HPI 與 ER COURSE 進行連貫的敘事串聯，並確保結尾準確包含: "${closing}"。\n\n【臨床資料】\n${header}${body}`;
+            document.getElementById('noteText').innerText = prompt;
+        } else {
+            document.getElementById('outputTitle').innerText = "結構化病歷草稿：";
+            document.getElementById('noteText').innerText = header + body;
+        }
+
+        document.getElementById('outputWrapper').style.display = 'block';
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    function copyResult() {
+        const text = document.getElementById('noteText').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            alert('已成功複製到剪貼簿！');
+        });
+    }
+
+    switchMode('general');
+</script>
+
+</body>
+</html>
